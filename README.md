@@ -1,4 +1,9 @@
+![Orbit logo](assets/logo.svg)
+
+[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![Repo size](https://img.shields.io/github/repo-size/Alxate024/Orbit-app)](https://github.com/Alxate024/Orbit-app) [![Issues](https://img.shields.io/github/issues/Alxate024/Orbit-app)](https://github.com/Alxate024/Orbit-app/issues)
+
 # Orbit-app
+
 
 Orbit es una aplicación para ganar dinero usando tu vehículo — moto, carro o camión. Con Orbit puedes aceptar viajes, recibir cashback por tus viajes y ganar recompensas por referir a otras personas. Está diseñada para que conductores y repartidores moneticen su tiempo y recursos de forma segura y sencilla.
 
