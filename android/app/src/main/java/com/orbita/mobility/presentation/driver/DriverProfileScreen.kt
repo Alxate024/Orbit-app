@@ -1,5 +1,6 @@
 package com.orbita.mobility.presentation.driver
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,20 +29,22 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.orbita.mobility.domain.model.VehicleType
 import com.orbita.mobility.presentation.auth.AuthViewModel
+import com.orbita.mobility.presentation.driver.DriverViewModel
 import com.orbita.mobility.presentation.components.TornadoBackground
 import com.orbita.mobility.presentation.theme.*
 
 @Composable
 fun DriverProfileScreen(
-    viewModel: AuthViewModel = hiltViewModel()
+    authViewModel: AuthViewModel = hiltViewModel(),
+    driverViewModel: DriverViewModel = hiltViewModel()
 ) {
-    val session by viewModel.session.collectAsState()
+    val session by authViewModel.session.collectAsState()
     val scrollState = rememberScrollState()
 
-    // Mock data for earnings
-    val todayEarnings = 145.50
-    val totalEarnings = 1240.80
-    val totalCashback = 45.20
+    // Real values from ViewModel
+    val todayEarnings = driverViewModel.todayEarnings
+    val totalEarnings = driverViewModel.totalBalance
+    val totalCashback = driverViewModel.totalCashbackEarned
 
     TornadoBackground(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -61,6 +64,14 @@ fun DriverProfileScreen(
 
             // Earnings Card
             EarningsSummaryCard(todayEarnings, totalEarnings, totalCashback)
+
+            if (driverViewModel.isLoading) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    color = OrbitLime,
+                    trackColor = OrbitPanel
+                )
+            }
 
             Spacer(Modifier.height(20.dp))
 
@@ -86,9 +97,29 @@ fun DriverProfileScreen(
             )
             Spacer(Modifier.height(12.dp))
             
-            PayoutItem("Today, 2:30 PM", "US$12.40", "Orbit X ride")
-            PayoutItem("Today, 1:15 PM", "US$8.50", "Moto ride")
-            PayoutItem("Yesterday", "US$115.00", "Daily settlement")
+            if (driverViewModel.recentRides.isEmpty() && !driverViewModel.isLoading) {
+                Text(
+                    "No completed rides yet. Start driving to see your earnings!",
+                    color = OrbitMuted,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(vertical = 16.dp)
+                )
+            } else {
+                driverViewModel.recentRides.forEach { ride ->
+                    val breakdown = com.orbita.mobility.utils.Pricing.calculateFare(ride.fare)
+                    val driverNet = breakdown.driverPayout + breakdown.driverBonus
+                    val date = runCatching { 
+                        java.time.ZonedDateTime.parse(ride.createdAt)
+                            .format(java.time.format.DateTimeFormatter.ofPattern("MMM dd, hh:mm a"))
+                    }.getOrDefault(ride.createdAt.take(10))
+
+                    PayoutItem(
+                        date = date,
+                        amount = "US$${"%.2f".format(driverNet)}",
+                        description = "Ride #${ride.id.take(5).uppercase()}"
+                    )
+                }
+            }
         }
     }
 }

@@ -12,11 +12,12 @@ import com.orbita.mobility.domain.model.RideStatus
 import com.orbita.mobility.utils.Pricing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @HiltViewModel
 class DriverViewModel @Inject constructor(
-    private val rideRepository: RideRepository
+    private val rideRepository: RideRepository,
 ) : ViewModel() {
 
     var recentRides by mutableStateOf<List<OrbitRide>>(emptyList())
@@ -34,19 +35,46 @@ class DriverViewModel @Inject constructor(
     var isLoading by mutableStateOf(false)
         private set
 
+    var pendingRide by mutableStateOf<OrbitRide?>(null)
+        private set
+
     init {
         loadDriverData()
+        startPollingRides()
+    }
+
+    private fun startPollingRides() {
+        viewModelScope.launch {
+            while (true) {
+                rideRepository.getAvailableRides().onSuccess { rides ->
+                    pendingRide = rides.firstOrNull()
+                }
+                delay(5000) 
+            }
+        }
+    }
+
+    fun acceptCurrentRide(onSuccess: (OrbitRide) -> Unit) {
+        val ride = pendingRide ?: return
+        viewModelScope.launch {
+            rideRepository.acceptRide(ride.id).onSuccess {
+                pendingRide = null
+                onSuccess(it)
+            }
+        }
+    }
+
+    fun rejectCurrentRide() {
+        pendingRide = null
     }
 
     fun loadDriverData() {
         viewModelScope.launch {
             isLoading = true
             rideRepository.myRides().onSuccess { rides ->
-                // Filtramos solo las completadas para ganancias reales
                 val completedRides = rides.filter { it.status == RideStatus.COMPLETED }
                 recentRides = completedRides.sortedByDescending { it.createdAt }.take(10)
                 
-                // Cálculos basados en la lógica de Pricing (80% para el conductor)
                 var totalAcc = 0.0
                 var todayAcc = 0.0
                 var cashbackAcc = 0.0
@@ -58,7 +86,7 @@ class DriverViewModel @Inject constructor(
                     val driverNet = breakdown.driverPayout + breakdown.driverBonus
                     
                     totalAcc += driverNet
-                    cashbackAcc += breakdown.driverBonus // Asumimos que el bono cuenta como su cashback/incentivo
+                    cashbackAcc += breakdown.driverBonus
                     
                     val rideDate = runCatching { 
                         java.time.ZonedDateTime.parse(ride.createdAt).toLocalDate() 

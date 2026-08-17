@@ -1,0 +1,17 @@
+# Android / local developer files
+android/.gradle/
+android/.idea/
+android/.kotlin/
+android/app/build/
+android/app/keystore.properties
+android/app/release.keystore
+android/app/secrets.properties
+android/build/
+android/local.properties
+android/**/*.hprof
+
+# Generic Java/Gradle build artifacts
+*.class
+*.log
+*.tmp
+*.hprof

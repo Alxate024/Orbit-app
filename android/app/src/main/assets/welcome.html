@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html>
+<html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ORBITA Welcome</title>
 <style>
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
   canvas { display: block; width: 100%; height: 100%; }
@@ -18,11 +19,11 @@
   }
   .word {
     position: absolute;
-    color: #F1ECFF;
+    color: #9DB4FF; /* OrbitBlue */
     font-family: 'Inter', sans-serif;
     font-weight: 800;
-    font-size: 48px;
-    letter-spacing: 2px;
+    font-size: 52px;
+    letter-spacing: 3px;
     text-transform: uppercase;
     text-align: center;
     opacity: 0;
@@ -30,16 +31,33 @@
     will-change: transform, opacity, filter;
   }
 
-  @keyframes morphAnim {
-    0% { opacity: 0; filter: blur(20px); transform: scale(0.8); }
-    15% { opacity: 1; filter: blur(0px); transform: scale(1); }
-    85% { opacity: 1; filter: blur(0px); transform: scale(1); }
-    100% { opacity: 0; filter: blur(20px); transform: scale(1.2); }
+  /* Text Morph Animation Keyframes from OriginKit */
+  @keyframes tm-rot {
+    0% {
+      opacity: 0;
+      filter: blur(20px);
+      transform: scale(0.8);
+    }
+    20% {
+      opacity: 1;
+      filter: blur(0px);
+      transform: scale(1);
+    }
+    80% {
+      opacity: 1;
+      filter: blur(0px);
+      transform: scale(1);
+    }
+    100% {
+      opacity: 0;
+      filter: blur(20px);
+      transform: scale(1.2);
+    }
   }
 
-  .active {
-    animation: morphAnim 2.5s ease-in-out forwards;
-  }
+  /* Animación secuencial: el texto aparece después del shader inicial */
+  .active-w1 { animation: tm-rot 2.5s forwards ease-in-out; }
+  .active-w2 { animation: tm-rot 2.5s forwards ease-in-out; }
 </style>
 </head>
 <body>
@@ -73,57 +91,33 @@
     uniform vec2 u_resolution;
     out vec4 fragColor;
 
-    // Simplex Noise
-    vec3 permute(vec3 x) { return mod(((x * 34.0) + 1.0) * x, 289.0); }
-    float snoise(vec2 v) {
-      const vec4 C = vec4(0.211324865405187, 0.366025403784439, -0.577350269189626, 0.024390243902439);
-      vec2 i = floor(v + dot(v, C.yy));
-      vec2 x0 = v - i + dot(i, C.xx);
-      vec2 i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
-      vec4 x12 = x0.xyxy + C.xxzz; x12.xy -= i1;
-      i = mod(i, 289.0);
-      vec3 p = permute(permute(i.y + vec3(0.0, i1.y, 1.0)) + i.x + vec3(0.0, i1.x, 1.0));
-      vec3 m = max(0.5 - vec3(dot(x0, x0), dot(x12.xy, x12.xy), dot(x12.zw, x12.zw)), 0.0);
-      m = m * m; m = m * m;
-      vec3 x = 2.0 * fract(p * C.www) - 1.0;
-      vec3 h = abs(x) - 0.5;
-      vec3 ox = floor(x + 0.5);
-      vec3 a0 = x - ox;
-      m *= 1.79284291400159 - 0.85373472095314 * (a0 * a0 + h * h);
-      vec3 g;
-      g.x = a0.x * x0.x + h.x * x0.y;
-      g.yz = a0.yz * x12.xz + h.yz * x12.yw;
-      return 130.0 * dot(m, g);
-    }
-
-    const int bayer8x8[64] = int[64](
-      0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26,
-      12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22,
-      3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25,
-      15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21
-    );
-
-    float getBayerValue(vec2 uv) {
-      ivec2 pos = ivec2(mod(uv, 8.0));
-      return float(bayer8x8[pos.y * 8 + pos.x]) / 64.0;
-    }
-
     void main() {
       vec2 uv = (gl_FragCoord.xy * 2.0 - u_resolution) / min(u_resolution.x, u_resolution.y);
-      float t = u_time * 0.5;
+      float t = u_time * 2.0;
 
-      // Swirl shape
       float l = length(uv);
-      float angle = 6.0 * atan(uv.y, uv.x) + 4.0 * t;
-      float twist = 1.2;
-      float offset = 1.0 / pow(max(l, 1e-6), twist) + angle / 6.28318;
-      float mid = smoothstep(0.0, 1.0, pow(l, twist));
+      float angle = 4.0 * atan(uv.y, uv.x) + 2.0 * t;
+      float twist = 1.0;
+      float offset = 1.0 / pow(max(l, 0.1), twist) + angle / 6.28318;
+      float mid = smoothstep(0.0, 1.2, pow(l, twist));
       float shape = mix(0.0, fract(offset), mid);
 
-      float dithering = getBayerValue(gl_FragCoord.xy / 3.4);
+      const int bayer8x8[64] = int[64](
+        0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26,
+        12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22,
+        3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25,
+        15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21
+      );
+
+      ivec2 bPos = ivec2(mod(gl_FragCoord.xy / 2.0, 8.0));
+      float dithering = float(bayer8x8[bPos.y * 8 + bPos.x]) / 64.0;
+
       float res = step(dithering, shape);
 
-      vec3 color = mix(vec3(0.0), vec3(0.0, 1.0, 0.75), res);
+      vec3 fgColor = vec3(0.1, 0.4, 1.0);
+      vec3 bgColor = vec3(0.0, 0.05, 0.1);
+
+      vec3 color = mix(bgColor, fgColor, res);
       fragColor = vec4(color, 1.0);
     }
   `;
@@ -168,19 +162,25 @@
   resize();
   requestAnimationFrame(render);
 
-  // Text Morph Logic
+  // SECUENCIA LÓGICA:
+  // 1. Empieza el Shader solo.
+  // 2. A los 2 segundos aparece "Welcome Human".
+  // 3. A los 5 segundos aparece "Orbit connected".
+  // 4. A los 8 segundos termina la transición.
+
   setTimeout(() => {
-    document.getElementById('w1').classList.add('active');
-  }, 500);
+    document.getElementById('w1').classList.add('active-w1');
+  }, 2000);
+
   setTimeout(() => {
-    document.getElementById('w2').classList.add('active');
-  }, 3200);
+    document.getElementById('w2').classList.add('active-w2');
+  }, 5000);
 
   window.__isFinished = false;
-  setTimeout(() => { window.__isFinished = true; }, 6500);
+  setTimeout(() => { window.__isFinished = true; }, 8500);
 
   window.__v = function() {
-    return canvas.toDataURL('image/jpeg', 0.7);
+    return canvas.toDataURL('image/jpeg', 0.6);
   };
 })();
 </script>
