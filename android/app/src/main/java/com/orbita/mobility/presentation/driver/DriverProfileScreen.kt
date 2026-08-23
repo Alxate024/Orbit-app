@@ -39,12 +39,12 @@ fun DriverProfileScreen(
     driverViewModel: DriverViewModel = hiltViewModel()
 ) {
     val session by authViewModel.session.collectAsState()
+    val uiState by driverViewModel.uiState.collectAsState()
     val scrollState = rememberScrollState()
 
-    // Real values from ViewModel
-    val todayEarnings = driverViewModel.todayEarnings
-    val totalEarnings = driverViewModel.totalBalance
-    val totalCashback = driverViewModel.totalCashbackEarned
+    val todayEarnings = uiState.todayEarnings
+    val totalEarnings = uiState.totalBalance
+    val totalCashback = uiState.totalCashbackEarned
 
     TornadoBackground(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -65,7 +65,7 @@ fun DriverProfileScreen(
             // Earnings Card
             EarningsSummaryCard(todayEarnings, totalEarnings, totalCashback)
 
-            if (driverViewModel.isLoading) {
+            if (uiState.isLoading) {
                 LinearProgressIndicator(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     color = OrbitLime,
@@ -97,7 +97,7 @@ fun DriverProfileScreen(
             )
             Spacer(Modifier.height(12.dp))
             
-            if (driverViewModel.recentRides.isEmpty() && !driverViewModel.isLoading) {
+            if (uiState.recentRides.isEmpty() && !uiState.isLoading) {
                 Text(
                     "No completed rides yet. Start driving to see your earnings!",
                     color = OrbitMuted,
@@ -105,7 +105,7 @@ fun DriverProfileScreen(
                     modifier = Modifier.padding(vertical = 16.dp)
                 )
             } else {
-                driverViewModel.recentRides.forEach { ride ->
+                uiState.recentRides.forEach { ride ->
                     val breakdown = com.orbita.mobility.utils.Pricing.calculateFare(ride.fare)
                     val driverNet = breakdown.driverPayout + breakdown.driverBonus
                     val date = runCatching { 

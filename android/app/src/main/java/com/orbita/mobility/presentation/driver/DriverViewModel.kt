@@ -1,9 +1,5 @@
 package com.orbita.mobility.presentation.driver
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.orbita.mobility.data.remote.supabase.RideRepository
@@ -12,96 +8,105 @@ import com.orbita.mobility.domain.model.RideStatus
 import com.orbita.mobility.utils.Pricing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+/** Single immutable state contract consumed by the driver UI. */
+data class DriverUiState(
+    val recentRides: List<OrbitRide> = emptyList(),
+    val todayEarnings: Double = 0.0,
+    val totalBalance: Double = 0.0,
+    val totalCashbackEarned: Double = 0.0,
+    val pendingRide: OrbitRide? = null,
+    val isLoading: Boolean = false,
+    val isAcceptingRide: Boolean = false,
+    val errorMessage: String? = null,
+)
 
 @HiltViewModel
 class DriverViewModel @Inject constructor(
     private val rideRepository: RideRepository,
 ) : ViewModel() {
-
-    var recentRides by mutableStateOf<List<OrbitRide>>(emptyList())
-        private set
-
-    var todayEarnings by mutableDoubleStateOf(0.0)
-        private set
-
-    var totalBalance by mutableDoubleStateOf(0.0)
-        private set
-
-    var totalCashbackEarned by mutableDoubleStateOf(0.0)
-        private set
-
-    var isLoading by mutableStateOf(false)
-        private set
-
-    var pendingRide by mutableStateOf<OrbitRide?>(null)
-        private set
+    private val _uiState = MutableStateFlow(DriverUiState())
+    val uiState: StateFlow<DriverUiState> = _uiState.asStateFlow()
 
     init {
-        loadDriverData()
-        startPollingRides()
+        refresh()
     }
 
-    private fun startPollingRides() {
+    /** Explicit refresh avoids an unmanaged infinite polling coroutine. */
+    fun refresh() {
+        loadDriverData()
+        loadAvailableRide()
+    }
+
+    fun loadAvailableRide() {
         viewModelScope.launch {
-            while (true) {
-                rideRepository.getAvailableRides().onSuccess { rides ->
-                    pendingRide = rides.firstOrNull()
-                }
-                delay(5000) 
-            }
+            rideRepository.getAvailableRides()
+                .onSuccess { rides -> _uiState.value = _uiState.value.copy(pendingRide = rides.firstOrNull()) }
+                .onFailure { error -> setError(error) }
         }
     }
 
-    fun acceptCurrentRide(onSuccess: (OrbitRide) -> Unit) {
-        val ride = pendingRide ?: return
+    fun acceptCurrentRide(onSuccess: (OrbitRide) -> Unit = {}) {
+        val ride = _uiState.value.pendingRide ?: return
+        if (_uiState.value.isAcceptingRide) return
+
         viewModelScope.launch {
-            rideRepository.acceptRide(ride.id).onSuccess {
-                pendingRide = null
-                onSuccess(it)
-            }
+            _uiState.value = _uiState.value.copy(isAcceptingRide = true, errorMessage = null)
+            rideRepository.acceptRide(ride.id)
+                .onSuccess {
+                    _uiState.value = _uiState.value.copy(pendingRide = null, isAcceptingRide = false)
+                    onSuccess(it)
+                }
+                .onFailure { error ->
+                    _uiState.value = _uiState.value.copy(isAcceptingRide = false)
+                    setError(error)
+                }
         }
     }
 
     fun rejectCurrentRide() {
-        pendingRide = null
+        _uiState.value = _uiState.value.copy(pendingRide = null)
     }
 
-    fun loadDriverData() {
+    fun clearError() {
+        _uiState.value = _uiState.value.copy(errorMessage = null)
+    }
+
+    private fun loadDriverData() {
         viewModelScope.launch {
-            isLoading = true
-            rideRepository.myRides().onSuccess { rides ->
-                val completedRides = rides.filter { it.status == RideStatus.COMPLETED }
-                recentRides = completedRides.sortedByDescending { it.createdAt }.take(10)
-                
-                var totalAcc = 0.0
-                var todayAcc = 0.0
-                var cashbackAcc = 0.0
-                
-                val now = java.time.LocalDate.now()
-                
-                completedRides.forEach { ride ->
-                    val breakdown = Pricing.calculateFare(ride.fare)
-                    val driverNet = breakdown.driverPayout + breakdown.driverBonus
-                    
-                    totalAcc += driverNet
-                    cashbackAcc += breakdown.driverBonus
-                    
-                    val rideDate = runCatching { 
-                        java.time.ZonedDateTime.parse(ride.createdAt).toLocalDate() 
-                    }.getOrNull()
-                    
-                    if (rideDate == now) {
-                        todayAcc += driverNet
+            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+            rideRepository.myRides()
+                .onSuccess { rides ->
+                    val completed = rides.filter { it.status == RideStatus.COMPLETED }
+                    val earnings = completed.map { ride ->
+                        val breakdown = Pricing.calculateFare(ride.fare)
+                        breakdown.driverPayout + breakdown.driverBonus
                     }
+                    val today = java.time.LocalDate.now()
+                    val todayEarnings = completed.zip(earnings).sumOf { (ride, amount) ->
+                        val date = runCatching { java.time.ZonedDateTime.parse(ride.createdAt).toLocalDate() }.getOrNull()
+                        if (date == today) amount else 0.0
+                    }
+                    _uiState.value = _uiState.value.copy(
+                        recentRides = completed.sortedByDescending { it.createdAt }.take(10),
+                        totalBalance = earnings.sum(),
+                        todayEarnings = todayEarnings,
+                        totalCashbackEarned = completed.sumOf { Pricing.calculateFare(it.fare).driverBonus },
+                        isLoading = false,
+                    )
                 }
-                
-                totalBalance = totalAcc
-                todayEarnings = todayAcc
-                totalCashbackEarned = cashbackAcc
-            }
-            isLoading = false
+                .onFailure { error ->
+                    _uiState.value = _uiState.value.copy(isLoading = false)
+                    setError(error)
+                }
         }
+    }
+
+    private fun setError(error: Throwable) {
+        _uiState.value = _uiState.value.copy(errorMessage = error.message ?: "Unable to load driver data")
     }
 }
