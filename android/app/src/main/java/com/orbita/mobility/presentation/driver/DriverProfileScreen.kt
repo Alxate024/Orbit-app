@@ -1,7 +1,6 @@
 package com.orbita.mobility.presentation.driver
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,27 +52,65 @@ fun DriverProfileScreen(
                 .verticalScroll(scrollState)
                 .padding(16.dp)
         ) {
-            Text(
-                text = "Driver Dashboard",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = OrbitInk
-            )
-            
-            Spacer(Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Good morning, driver",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = OrbitMuted
+                    )
+                    Text(
+                        text = "Your command center",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = OrbitInk
+                    )
+                }
+                Surface(
+                    color = OrbitLime.copy(alpha = 0.14f),
+                    shape = CircleShape,
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("ON", color = OrbitLime, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
 
             // Earnings Card
             EarningsSummaryCard(todayEarnings, totalEarnings, totalCashback)
 
             if (uiState.isLoading) {
                 LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                     color = OrbitLime,
                     trackColor = OrbitPanel
                 )
             }
 
-            Spacer(Modifier.height(20.dp))
+            uiState.errorMessage?.let { message ->
+                Spacer(Modifier.height(12.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(14.dp)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(28.dp))
 
             // Vehicle Section
             Text(
@@ -129,6 +166,7 @@ fun EarningsSummaryCard(today: Double, total: Double, cashback: Double) {
     Card(
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = OrbitPanel),
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(24.dp)) {
@@ -183,8 +221,8 @@ fun VehicleManagementCard() {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(160.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .height(136.dp)
+                    .clip(RoundedCornerShape(18.dp))
                     .background(OrbitSurfaceLight)
                     .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(16.dp))
                     .clickable { /* Upload photo */ },
